@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Barber Shop — Owner CRM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0d0f14;
+      --surface:    #15181f;
+      --surface2:   #1c2029;
+      --border:     #2a2d38;
+      --gold:       #d4a843;
+      --gold-dim:   #9d7a2a;
+      --gold-glow:  rgba(212,168,67,.18);
+      --green:      #22c55e;
+      --green-dim:  rgba(34,197,94,.15);
+      --red:        #ef4444;
+      --red-dim:    rgba(239,68,68,.15);
+      --blue:       #60a5fa;
+      --blue-dim:   rgba(96,165,250,.12);
+      --orange:     #f97316;
+      --orange-dim: rgba(249,115,22,.13);
+      --text:       #e8e9ef;
+      --text-muted: #7a7f96;
+      --radius:     10px;
+      --shadow:     0 4px 24px rgba(0,0,0,.45);
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; line-height: 1.5; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    /* ── Header ─────────────────────── */
+    header {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px; height: 64px;
+      background: rgba(13,15,20,.88); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; box-shadow: 0 0 18px var(--gold-glow);
+    }
+    .logo-text { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 17px; }
+    .logo-sub  { font-size: 11px; color: var(--gold); font-weight: 500; letter-spacing: .05em; text-transform: uppercase; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+    .live-label { font-size: 12px; color: var(--text-muted); }
+    #last-updated { font-size: 11px; color: var(--text-muted); }
+
+    /* ── Layout ─────────────────────── */
+    main { max-width: 1440px; margin: 0 auto; padding: 28px 28px 60px; }
+
+    /* ── Stats ──────────────────────── */
+    .stats-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 28px; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px;
+      display: flex; flex-direction: column; gap: 6px; transition: border-color .2s;
+    }
+    .stat-card:hover { border-color: var(--gold-dim); }
+    .stat-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); }
+    .stat-value { font-family: 'Outfit', sans-serif; font-size: 32px; font-weight: 700; line-height: 1; }
+    .stat-value.gold   { color: var(--gold); }
+    .stat-value.green  { color: var(--green); }
+    .stat-value.red    { color: var(--red); }
+    .stat-value.blue   { color: var(--blue); }
+    .stat-value.orange { color: var(--orange); }
+    .stat-sub { font-size: 12px; color: var(--text-muted); }
+
+    /* ── Toolbar ────────────────────── */
+    .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .toolbar-title { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 18px; flex: 1; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); opacity: .45; }
+    #search {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 12px 8px 34px; color: var(--text); font-size: 13px; width: 220px;
+      outline: none; transition: border-color .2s;
+    }
+    #search:focus { border-color: var(--gold-dim); }
+    #search::placeholder { color: var(--text-muted); }
+
+    select.filter-select {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 12px; color: var(--text); font-size: 13px; outline: none; cursor: pointer; transition: border-color .2s;
+    }
+    select.filter-select:focus { border-color: var(--gold-dim); }
+    select.filter-select option { background: var(--surface2); }
+
+    /* Walk-in button */
+    #btn-walkin {
+      display: flex; align-items: center; gap: 8px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      color: #0d0f14; border: none; border-radius: 8px;
+      padding: 8px 16px; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: all .2s; white-space: nowrap; font-family: 'Inter', sans-serif;
+    }
+    #btn-walkin:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 4px 16px var(--gold-glow); }
+    #btn-walkin svg { flex-shrink: 0; }
+
+    /* ── Table ──────────────────────── */
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 1000px; }
+    thead th {
+      background: var(--surface2); padding: 12px 16px; text-align: left;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em;
+      color: var(--text-muted); white-space: nowrap; border-bottom: 1px solid var(--border); user-select: none;
+    }
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { color: var(--gold); }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.025); }
+    tbody tr.no-show { opacity: .45; }
+    tbody tr.no-show td { text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+    tbody tr.no-show .ns-exempt { text-decoration: none; }
+    tbody td { padding: 13px 16px; font-size: 13px; vertical-align: middle; white-space: nowrap; }
+
+    .cell-date   { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .cell-name   { font-weight: 600; }
+    .cell-phone  { color: var(--text-muted); font-size: 12px; }
+    .cell-service {
+      display: inline-block; background: var(--blue-dim); color: var(--blue);
+      border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 500;
+    }
+    .cell-service.walkin { background: var(--orange-dim); color: var(--orange); }
+
+    .barber-select {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 7px;
+      padding: 6px 10px; color: var(--text); font-size: 12px; cursor: pointer; outline: none;
+      min-width: 130px; transition: border-color .2s, box-shadow .2s;
+    }
+    .barber-select:focus { border-color: var(--gold-dim); box-shadow: 0 0 0 3px var(--gold-glow); }
+    .barber-select option { background: var(--surface2); }
+    .barber-select.assigned { border-color: var(--gold-dim); color: var(--gold); }
+
+    .pay-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+      border-radius: 99px; border: 1px solid; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .2s; white-space: nowrap;
+    }
+    .pay-btn.unpaid { background: var(--red-dim);   border-color: rgba(239,68,68,.3);   color: var(--red); }
+    .pay-btn.paid   { background: var(--green-dim); border-color: rgba(34,197,94,.3);   color: var(--green); }
+    .pay-btn:hover { filter: brightness(1.15); transform: scale(1.03); }
+    .pay-btn .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .amount-wrap { display: flex; align-items: center; gap: 4px; }
+    .amount-wrap span { color: var(--text-muted); font-size: 13px; }
+    .amount-input {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 7px;
+      padding: 6px 8px; color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums;
+      width: 80px; outline: none; text-align: right; transition: border-color .2s, box-shadow .2s;
+    }
+    .amount-input:focus { border-color: var(--gold-dim); box-shadow: 0 0 0 3px var(--gold-glow); }
+
+    /* No-show dismiss button */
+    .noshow-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); cursor: pointer;
+      transition: all .2s; flex-shrink: 0;
+    }
+    .noshow-btn:hover { background: var(--orange-dim); border-color: rgba(249,115,22,.4); color: var(--orange); }
+    .noshow-btn.active { background: var(--orange-dim); border-color: rgba(249,115,22,.4); color: var(--orange); }
+    .noshow-btn svg { pointer-events: none; }
+
+    /* Source pill */
+    .source-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    }
+    .source-pill.phone  { background: rgba(96,165,250,.1); color: var(--blue); }
+    .source-pill.walkin { background: var(--orange-dim);   color: var(--orange); }
+
+    /* ── Empty / Loading ─────────────── */
+    .empty-state { text-align: center; padding: 72px 24px; color: var(--text-muted); }
+    .empty-state svg { margin-bottom: 16px; opacity: .35; }
+    .empty-state h3 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .spinner { display: inline-block; width: 22px; height: 22px; border: 2px solid var(--border); border-top-color: var(--gold); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; margin-right: 8px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Modal ──────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(0,0,0,.65); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity .25s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 500px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,.6);
+      transform: translateY(16px) scale(.98); transition: transform .25s cubic-bezier(.34,1.56,.64,1);
+    }
+    .modal-overlay.open .modal { transform: translateY(0) scale(1); }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .modal-title { font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 700; }
+    .modal-title span { color: var(--orange); }
+    .modal-close {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); font-size: 18px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; transition: all .2s;
+    }
+    .modal-close:hover { background: var(--surface2); color: var(--text); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+    .form-input, .form-select {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 12px; color: var(--text); font-size: 13px; outline: none; width: 100%;
+      transition: border-color .2s, box-shadow .2s; font-family: 'Inter', sans-serif;
+    }
+    .form-input:focus, .form-select:focus { border-color: var(--gold-dim); box-shadow: 0 0 0 3px var(--gold-glow); }
+    .form-input::placeholder { color: var(--text-muted); }
+    .form-select option { background: var(--surface2); }
+    .modal-footer { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+    .btn-cancel {
+      padding: 9px 20px; border-radius: 8px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); font-size: 13px; cursor: pointer; transition: all .2s;
+    }
+    .btn-cancel:hover { background: var(--surface2); color: var(--text); }
+    .btn-submit {
+      padding: 9px 24px; border-radius: 8px; border: none;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      color: #0d0f14; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s; font-family: 'Inter', sans-serif;
+    }
+    .btn-submit:hover { filter: brightness(1.1); }
+    .btn-submit:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Toast ──────────────────────── */
+    #toast {
+      position: fixed; bottom: 28px; right: 28px;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 18px; font-size: 13px; color: var(--text); box-shadow: var(--shadow);
+      transform: translateY(20px); opacity: 0; transition: all .3s cubic-bezier(.34,1.56,.64,1);
+      pointer-events: none; z-index: 999;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: rgba(34,197,94,.4); }
+    #toast.error   { border-color: rgba(239,68,68,.4); }
+    #toast.info    { border-color: rgba(249,115,22,.4); }
+
+    @media (max-width: 900px) {
+      .stats-bar { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+      header { padding: 0 16px; }
+      main { padding: 16px 16px 48px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">✂</div>
+    <div>
+      <div class="logo-text">The Barber Shop</div>
+      <div class="logo-sub">Owner Dashboard</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-dot"></div>
+    <span class="live-label">Live</span>
+    <span id="last-updated">—</span>
+  </div>
+</header>
+
+<!-- ── Main ────────────────────────────────────────────────────────── -->
+<main>
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">Total Bookings</div>
+      <div class="stat-value gold" id="stat-total">—</div>
+      <div class="stat-sub">all time</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Paid</div>
+      <div class="stat-value green" id="stat-paid">—</div>
+      <div class="stat-sub">confirmed payments</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Unpaid</div>
+      <div class="stat-value red" id="stat-unpaid">—</div>
+      <div class="stat-sub">pending</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Revenue Collected</div>
+      <div class="stat-value blue" id="stat-revenue">—</div>
+      <div class="stat-sub">paid bookings total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">No Shows</div>
+      <div class="stat-value orange" id="stat-noshow">—</div>
+      <div class="stat-sub">dismissed</div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-title">All Bookings</div>
+    <div class="search-wrap">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input id="search" type="text" placeholder="Search name, phone, service…" oninput="renderTable()" />
+    </div>
+    <select id="filter-payment" class="filter-select" onchange="renderTable()">
+      <option value="">All Payments</option>
+      <option value="Paid">Paid</option>
+      <option value="Unpaid">Unpaid</option>
+    </select>
+    <select id="filter-barber" class="filter-select" onchange="renderTable()">
+      <option value="">All Barbers</option>
+    </select>
+    <select id="filter-status" class="filter-select" onchange="renderTable()">
+      <option value="Active">Active Only</option>
+      <option value="">All (incl. No Show)</option>
+      <option value="No Show">No Shows Only</option>
+    </select>
+    <button id="btn-walkin" onclick="openModal()">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      Add Walk-in
+    </button>
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrap">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" onclick="sortBy('date_time')">Date &amp; Time ↕</th>
+            <th>Customer</th>
+            <th>Service</th>
+            <th>Barber</th>
+            <th>Payment</th>
+            <th>Amount</th>
+            <th>Source</th>
+            <th style="text-align:center">No Show</th>
+          </tr>
+        </thead>
+        <tbody id="bookings-body">
+          <tr><td colspan="8" style="text-align:center;padding:48px;color:var(--text-muted);">
+            <span class="spinner"></span>Loading bookings…
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ── Walk-in Modal ────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add <span>Walk-in</span> Booking</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <form id="walkin-form" onsubmit="submitWalkin(event)">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="f-name">Customer Name *</label>
+          <input class="form-input" id="f-name" type="text" placeholder="e.g. John Doe" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-phone">Phone *</label>
+          <input class="form-input" id="f-phone" type="tel" placeholder="e.g. 4161234567" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-service">Service *</label>
+          <select class="form-select" id="f-service" required onchange="onServiceChange()">
+            <option value="">— Select service —</option>
+            <option value="Men's Haircut">Men's Haircut — $20</option>
+            <option value="Skin Fade">Skin Fade — $25</option>
+            <option value="Scissor Cut">Scissor Cut — $30</option>
+            <option value="Kids Cut">Kids Cut — $20</option>
+            <option value="Beard Trim">Beard Trim — $15</option>
+            <option value="Beard w/Scissor">Beard w/Scissor — $20</option>
+            <option value="Hot Towel Shave">Hot Towel Shave — $20</option>
+            <option value="Razor">Razor — $10</option>
+            <option value="Lineup">Lineup — $10</option>
+            <option value="Mustache">Mustache — $35</option>
+            <option value="Hair Color">Hair Color — $35</option>
+            <option value="Highlights">Highlights — $60</option>
+            <option value="Hair Spa">Hair Spa — $30</option>
+            <option value="Men's Facial">Men's Facial — $60</option>
+            <option value="Head Massage">Head Massage — $10</option>
+            <option value="Beard Curl">Beard Curl — $120</option>
+            <option value="Hair Perms">Hair Perms — $130</option>
+            <option value="Styling">Styling — $10</option>
+            <option value="Threading/Wax">Threading/Wax — $10</option>
+            <option value="Platinum Package">Platinum Package — $80</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-barber">Barber</label>
+          <select class="form-select" id="f-barber">
+            <option value="Unassigned">Unassigned</option>
+            <option value="Barber 1">Barber 1</option>
+            <option value="Barber 2">Barber 2</option>
+            <option value="Barber 3">Barber 3</option>
+            <option value="Barber 4">Barber 4</option>
+            <option value="Barber 5">Barber 5</option>
+            <option value="Barber 6">Barber 6</option>
+            <option value="Barber 7">Barber 7</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-date">Date *</label>
+          <input class="form-input" id="f-date" type="date" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-time">Time *</label>
+          <input class="form-input" id="f-time" type="time" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-amount">Amount ($)</label>
+          <input class="form-input" id="f-amount" type="number" min="0" step="0.01" placeholder="Auto-filled from service" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-payment">Payment Status</label>
+          <select class="form-select" id="f-payment">
+            <option value="Unpaid">Unpaid</option>
+            <option value="Paid">Paid</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn-submit" id="btn-submit-walkin">Save Walk-in</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ── Config ─────────────────────────────────────────────────────────
+const API_BASE = 'https://owners-mysimon-sponsorship-share.trycloudflare.com';
+const POLL_MS  = 30_000;
+const BARBERS  = [
+  'Unassigned','Barber 1','Barber 2','Barber 3','Barber 4','Barber 5','Barber 6','Barber 7',
+];
+const SERVICE_PRICES = {
+  "platinum":80,"highlights":60,"hair perm":130,"beard curl":120,"mustache":35,
+  "men's facial":60,"facial":60,"scissor cut":30,"skin fade":25,"men's haircut":20,
+  "kids cut":20,"beard w/scissor":20,"hot towel shave":20,"beard trim":15,
+  "hair color":35,"hair spa":30,"head wash":5,"beard color":15,"neck razor":5,
+  "razor":10,"lineup":10,"styling":10,"threading":10,"wax":10,"head massage":10,
+};
+function lookupPrice(svc) {
+  const lower = (svc || '').toLowerCase();
+  for (const [k,v] of Object.entries(SERVICE_PRICES)) { if (lower.includes(k)) return v; }
+  return null;
+}
+
+// ── State ──────────────────────────────────────────────────────────
+let allBookings = [];
+let sortKey     = 'date_time';
+let sortDir     = -1;
+let saveTimers  = {};
+
+// ── Fetch ──────────────────────────────────────────────────────────
+async function fetchBookings() {
+  try {
+    const r    = await fetch(`${API_BASE}/admin/bookings`);
+    const json = await r.json();
+    if (!json.success) throw new Error(json.error);
+    allBookings = json.bookings;
+    updateStats();
+    updateBarberFilter();
+    renderTable();
+    document.getElementById('last-updated').textContent =
+      'Updated ' + new Date().toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' });
+  } catch (err) {
+    showToast('Failed to load: ' + err.message, 'error');
+  }
+}
+
+// ── Stats ──────────────────────────────────────────────────────────
+function updateStats() {
+  const active  = allBookings.filter(b => b.status !== 'No Show');
+  const paid    = active.filter(b => b.payment_status === 'Paid');
+  const unpaid  = active.filter(b => b.payment_status === 'Unpaid');
+  const noshow  = allBookings.filter(b => b.status === 'No Show');
+  const revenue = paid.reduce((s, b) => s + (b.amount || 0), 0);
+
+  document.getElementById('stat-total').textContent   = active.length;
+  document.getElementById('stat-paid').textContent    = paid.length;
+  document.getElementById('stat-unpaid').textContent  = unpaid.length;
+  document.getElementById('stat-revenue').textContent = '$' + revenue.toFixed(2);
+  document.getElementById('stat-noshow').textContent  = noshow.length;
+}
+
+function updateBarberFilter() {
+  const sel   = document.getElementById('filter-barber');
+  const cur   = sel.value;
+  const names = [...new Set(allBookings.map(b => b.barber))].filter(Boolean);
+  sel.innerHTML = '<option value="">All Barbers</option>';
+  names.forEach(n => {
+    const opt = document.createElement('option');
+    opt.value = n; opt.textContent = n;
+    if (n === cur) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+// ── Sort ───────────────────────────────────────────────────────────
+function sortBy(key) {
+  if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = -1; }
+  renderTable();
+}
+
+// ── Render ─────────────────────────────────────────────────────────
+function renderTable() {
+  const q          = document.getElementById('search').value.toLowerCase();
+  const payFilt    = document.getElementById('filter-payment').value;
+  const barFilt    = document.getElementById('filter-barber').value;
+  const statusFilt = document.getElementById('filter-status').value;
+
+  let rows = allBookings.filter(b => {
+    const haystack = [b.customer_name, b.customer_phone, b.service, b.barber].join(' ').toLowerCase();
+    const matchQ   = !q || haystack.includes(q);
+    const matchPay = !payFilt || b.payment_status === payFilt;
+    const matchBar = !barFilt || b.barber === barFilt;
+    const matchSt  = !statusFilt || b.status === statusFilt;
+    return matchQ && matchPay && matchBar && matchSt;
+  });
+
+  rows.sort((a, b) => {
+    let av = a[sortKey] ?? '', bv = b[sortKey] ?? '';
+    return av < bv ? -sortDir : av > bv ? sortDir : 0;
+  });
+
+  const tbody = document.getElementById('bookings-body');
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state">
+      <svg width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.2">
+        <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+      </svg>
+      <h3>No bookings found</h3>
+      <p>Bookings from phone calls appear here automatically. Walk-ins can be added manually.</p>
+    </div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(b => buildRow(b)).join('');
+}
+
+function fmtDate(dt) {
+  if (!dt) return '—';
+  const d = new Date(dt);
+  return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })
+       + ' · ' + d.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' });
+}
+
+function buildRow(b) {
+  const isPaid    = b.payment_status === 'Paid';
+  const isNoShow  = b.status === 'No Show';
+  const hasBarber = b.barber && b.barber !== 'Unassigned';
+  const amount    = b.amount != null ? Number(b.amount).toFixed(2) : '';
+  const isWalkin  = b.source === 'Walk-in';
+
+  const barberOpts = BARBERS.map(n =>
+    `<option value="${n}" ${b.barber === n ? 'selected' : ''}>${n}</option>`
+  ).join('');
+
+  return `
+    <tr id="row-${b.id}" class="${isNoShow ? 'no-show' : ''}">
+      <td class="cell-date">${fmtDate(b.date_time)}</td>
+      <td>
+        <div class="cell-name">${esc(b.customer_name)}</div>
+        <div class="cell-phone">${esc(b.customer_phone)}</div>
+      </td>
+      <td><span class="cell-service${isWalkin ? ' walkin' : ''}">${esc(b.service)}</span></td>
+      <td class="ns-exempt">
+        <select class="barber-select ${hasBarber ? 'assigned' : ''}"
+                id="barber-${b.id}"
+                ${isNoShow ? 'disabled' : ''}
+                onchange="onBarberChange(${b.id}, this)">
+          ${barberOpts}
+        </select>
+      </td>
+      <td class="ns-exempt">
+        <button class="pay-btn ${isPaid ? 'paid' : 'unpaid'}"
+                id="pay-${b.id}"
+                ${isNoShow ? 'disabled style="opacity:.4;cursor:not-allowed"' : ''}
+                onclick="togglePayment(${b.id}, this)">
+          <span class="dot"></span>${isPaid ? 'Paid' : 'Unpaid'}
+        </button>
+      </td>
+      <td class="ns-exempt">
+        <div class="amount-wrap">
+          <span>$</span>
+          <input class="amount-input" id="amount-${b.id}"
+                 type="number" min="0" step="0.01" value="${amount}" placeholder="0.00"
+                 ${isNoShow ? 'disabled' : ''}
+                 onchange="onAmountChange(${b.id}, this)" />
+        </div>
+      </td>
+      <td>
+        <span class="source-pill ${isWalkin ? 'walkin' : 'phone'}">${esc(b.source || 'Phone')}</span>
+      </td>
+      <td class="ns-exempt" style="text-align:center">
+        <button class="noshow-btn ${isNoShow ? 'active' : ''}"
+                id="ns-${b.id}"
+                title="${isNoShow ? 'Mark as Active' : 'Mark as No Show'}"
+                onclick="toggleNoShow(${b.id}, this)">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path d="M18.364 5.636a9 9 0 11-12.728 0"/>
+            <path d="M12 3v9"/>
+          </svg>
+        </button>
+      </td>
+    </tr>`;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Patch ──────────────────────────────────────────────────────────
+async function patch(id, payload) {
+  const r    = await fetch(`${API_BASE}/admin/bookings/${id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  const json = await r.json();
+  if (!json.success) throw new Error(json.error || 'Update failed');
+  const idx  = allBookings.findIndex(b => b.id === id);
+  if (idx !== -1) {
+    // map snake_case payload to object fields
+    if (payload.payment_status) allBookings[idx].payment_status = payload.payment_status;
+    if (payload.status)         allBookings[idx].status         = payload.status;
+    if (payload.barber)         allBookings[idx].barber         = payload.barber;
+    if (payload.amount != null) allBookings[idx].amount         = payload.amount;
+  }
+  updateStats();
+}
+
+let toastTimer;
+function showToast(msg, type='success', dur=2200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = type; }, dur);
+}
+
+// ── Barber ─────────────────────────────────────────────────────────
+async function onBarberChange(id, el) {
+  el.classList.toggle('assigned', el.value !== 'Unassigned');
+  try { await patch(id, { barber: el.value }); showToast('Barber saved ✓'); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Payment ────────────────────────────────────────────────────────
+async function togglePayment(id, btn) {
+  const next = btn.classList.contains('paid') ? 'Unpaid' : 'Paid';
+  btn.className = `pay-btn ${next.toLowerCase()}`;
+  btn.innerHTML = `<span class="dot"></span>${next}`;
+  try { await patch(id, { payment_status: next }); showToast('Payment updated ✓'); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Amount ─────────────────────────────────────────────────────────
+function onAmountChange(id, el) {
+  clearTimeout(saveTimers[id]);
+  saveTimers[id] = setTimeout(async () => {
+    const val = parseFloat(el.value);
+    if (isNaN(val) || val < 0) return;
+    try { await patch(id, { amount: val }); showToast('Amount saved ✓'); }
+    catch(e) { showToast(e.message, 'error'); }
+  }, 600);
+}
+
+// ── No Show ────────────────────────────────────────────────────────
+async function toggleNoShow(id, btn) {
+  const isCurrentlyNoShow = btn.classList.contains('active');
+  const next = isCurrentlyNoShow ? 'Active' : 'No Show';
+  const label = isCurrentlyNoShow ? 'Booking restored ✓' : 'Marked as No Show';
+  try {
+    await patch(id, { status: next });
+    showToast(label, isCurrentlyNoShow ? 'success' : 'info');
+    renderTable(); // re-render to apply strikethrough properly
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Walk-in Modal ──────────────────────────────────────────────────
+function openModal() {
+  // Set default date/time to now
+  const now  = new Date();
+  const pad  = n => String(n).padStart(2, '0');
+  document.getElementById('f-date').value = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+  document.getElementById('f-time').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  document.getElementById('f-amount').value = '';
+  document.getElementById('walkin-form').reset();
+  document.getElementById('f-date').value = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+  document.getElementById('f-time').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+function onServiceChange() {
+  const svc = document.getElementById('f-service').value;
+  const price = lookupPrice(svc);
+  if (price != null) document.getElementById('f-amount').value = price.toFixed(2);
+}
+
+async function submitWalkin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btn-submit-walkin');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  const dateVal = document.getElementById('f-date').value;
+  const timeVal = document.getElementById('f-time').value;
+  const dt      = new Date(`${dateVal}T${timeVal}:00`);
+
+  const payload = {
+    name:           document.getElementById('f-name').value.trim(),
+    phone:          document.getElementById('f-phone').value.trim(),
+    service:        document.getElementById('f-service').value,
+    barber:         document.getElementById('f-barber').value,
+    date_time:      dt.toISOString(),
+    amount:         parseFloat(document.getElementById('f-amount').value) || undefined,
+    payment_status: document.getElementById('f-payment').value,
+  };
+
+  try {
+    const r    = await fetch(`${API_BASE}/admin/bookings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    const json = await r.json();
+    if (!json.success) throw new Error(json.error);
+    closeModal();
+    showToast('Walk-in added ✓', 'success');
+    await fetchBookings();
+  } catch(err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save Walk-in';
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────────
+fetchBookings();
+setInterval(fetchBookings, POLL_MS);
+</script>
+</body>
+</html>
