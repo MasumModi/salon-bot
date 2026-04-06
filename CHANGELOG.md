@@ -1,164 +1,30 @@
 # CHANGELOG — The Barber Shop AI Receptionist (Luna)
 
-> **Project:** Salon Bot — AI-powered phone receptionist + CRM dashboard
-> **Location:** The Barber Shop, 525 Hespeler Rd, Cambridge, ON N1R 6J2
-> **Stack:** Node.js · Express · Anthropic Claude Haiku · Twilio Media Streams · Deepgram · ElevenLabs · SQLite · Cloudflare Tunnel
+> For architecture, setup, and API docs see [README.md](./README.md).
 
 ---
 
-## How The Project Works
+### [2026-04-06] — Human Transfer / Escape Hatch
+**Callers can now ask to speak to a human at any point and be transferred live.**
 
-### System Architecture
-
-```
-Incoming Phone Call
-      │
-      ▼
-  Twilio (voice)
-      │  POST /voice → returns <Connect><Stream>
-      ▼
-  WebSocket /media-stream
-      │
-      ├──► Deepgram (real-time STT, nova-2-phonecall, mulaw 8kHz)
-      │         │ transcript
-      │         ▼
-      ├──► Claude Haiku (streaming, sentence-by-sentence tokens)
-      │         │ text tokens
-      │         ▼
-      ├──► ElevenLabs (WebSocket streaming, ulaw_8000 direct output)
-      │         │ audio chunks
-      ▼         ▼
-  Twilio ◄── Server ── audio forwarded in real-time
-      │
-      ├──► On BOOKING_REQUEST: Google Calendar + SQLite + Twilio SMS
-      └──► Hang up via Twilio REST API
-```
-
-### Public Tunnel (Cloudflare)
-Since the server runs locally (`localhost:3000`), a tunnel is required to expose it to Twilio's webhooks:
-- **Cloudflare Tunnel** (`cloudflared tunnel --url http://localhost:3000`) is the preferred method — generates a public `trycloudflare.com` URL
-- **ngrok** was used previously but replaced by Cloudflare for reliability
-- The public URL must be set as the **Voice Webhook** in the Twilio console
+- Added `TRANSFER_REQUEST` signal to the system prompt: Claude outputs it when the caller says *"connect me with the owner"*, *"speak to a real person"*, *"talk to a human"*, etc.
+- `stream.js` detects `TRANSFER_REQUEST` in Claude's output, speaks a brief handoff message, then calls `transferToOwner()` which uses the Twilio REST API to redirect the live call to `OWNER_PHONE_NUMBER`
+- Same `transferToOwner()` function is reused for the 3-strike booking failure fallback
 
 ---
 
-## File-by-File Overview
+### [2026-04-06] — Booking Reliability Fixes
+**Fixed silent booking failures and added a 3-strike fallback to the owner's number.**
 
-| File | Purpose |
-|---|---|
-| `index.js` | Express server — admin API routes + WebSocket server wiring |
-| `stream.js` | **[NEW]** Real-time call handler — Deepgram STT, Claude streaming, ElevenLabs TTS, barge-in, booking |
-| `db.js` | SQLite database layer — customers + bookings schema, CRUD operations |
-| `calendar.js` | Google Calendar integration — creates events, checks slot availability |
-| `sms.js` | Twilio SMS — sends booking confirmations to customers + owner alerts |
-| `elevenlabs.js` | ElevenLabs TTS helper (legacy `<Play>` approach — no longer used in main flow) |
-| `seed.js` | Dev seed script for populating test data into the database |
-| `netlify.toml` | **[NEW]** Netlify deployment config — publishes `public/` folder |
-| `public/index.html` | CRM Dashboard — full single-page admin UI for managing bookings |
-| `salon.db` | SQLite database file (auto-created at runtime) |
-| `salon-features.md` | Product overview of features |
-| `.env` | Environment secrets (never committed) |
-| `salon-bot-489917-def34361bbe2.json` | Google Service Account key for Calendar API |
-
----
-
-## Environment Variables (`.env`)
-
-| Variable | Description |
-|---|---|
-| `PORT` | Server port (default: 3000) |
-| `ANTHROPIC_API_KEY` | Anthropic API key for Claude Haiku |
-| `TWILIO_ACCOUNT_SID` | Twilio account identifier |
-| `TWILIO_AUTH_TOKEN` | Twilio auth token |
-| `TWILIO_PHONE_NUMBER` | Twilio phone number that receives calls |
-| `OWNER_PHONE_NUMBER` | Owner's personal number for booking alerts |
-| `GOOGLE_CALENDAR_ID` | Google Calendar ID to write appointments to |
-| `GOOGLE_SERVICE_ACCOUNT_KEY` | Path to service account JSON key file |
-| `ELEVENLABS_API_KEY` | ElevenLabs API key for TTS |
-| `ELEVENLABS_VOICE_ID` | ElevenLabs voice ID (default: Bella premade) |
-| `DEEPGRAM_API_KEY` | **[NEW]** Deepgram API key for real-time STT |
-| `PUBLIC_URL` | Public tunnel URL — used by Netlify CRM to reach backend API |
-
----
-
-## Call Flow — Step by Step
-
-1. **Customer calls** the Twilio number
-2. Twilio sends `POST /voice` → server returns `<Connect><Stream url="wss://.../media-stream">`
-3. Twilio opens a **bidirectional WebSocket** (Media Stream) to the server
-4. Server initialises **Deepgram** live transcription (mulaw 8kHz, nova-2-phonecall model)
-5. Luna greets the caller via **ElevenLabs WebSocket** streaming (ulaw_8000 → Twilio)
-6. Caller speaks → audio chunks forwarded to Deepgram → transcript arrives in ~100ms
-7. **Barge-in:** if transcript arrives while Luna is speaking → audio buffer cleared instantly
-8. Final transcript (`speech_final`) → passed to **Claude Haiku** (streaming mode)
-9. Claude tokens arrive and are sentence-batched → each sentence streamed to ElevenLabs immediately
-10. ElevenLabs audio chunks arrive → forwarded directly to Twilio WebSocket → caller hears Luna
-11. If Claude outputs `BOOKING_REQUEST: name=X, service=X, date=YYYY-MM-DD, time=HH:MM, phone=X`:
-    - Parsed by `parseBookingRequest()` in `stream.js`
-    - Google Calendar event created
-    - Booking saved to SQLite
-    - SMS confirmation sent to customer + owner
-    - Confirmation spoken, then call hung up via **Twilio REST API**
-
----
-
-## Database Schema
-
-### `customers` table
-| Column | Type | Notes |
-|---|---|---|
-| `id` | INTEGER PK | Auto-increment |
-| `name` | TEXT | Customer first name |
-| `phone` | TEXT | Unique — upserted on conflict |
-| `created_at` | TEXT | Auto-set to `datetime('now')` |
-
-### `bookings` table
-| Column | Type | Notes |
-|---|---|---|
-| `id` | INTEGER PK | Auto-increment |
-| `customer_id` | INTEGER FK | References `customers.id` |
-| `service` | TEXT | e.g. "Skin Fade", "Platinum Package" |
-| `barber` | TEXT | Default: `'Unassigned'` |
-| `date_time` | TEXT | ISO string |
-| `amount` | REAL | Auto-looked up from service price map |
-| `payment_status` | TEXT | `'Unpaid'` / `'Paid'` / `'Waived'` |
-| `status` | TEXT | `'Active'` / `'Completed'` / `'No-Show'` / `'Cancelled'` |
-| `notes` | TEXT | Free-form notes from the dashboard |
-| `source` | TEXT | `'Phone'` (AI) or `'Walk-in'` (dashboard) |
-| `created_at` | TEXT | Auto-set to `datetime('now')` |
-
----
-
-## Admin API Endpoints
-
-| Method | Route | Description |
-|---|---|---|
-| `POST` | `/voice` | Twilio webhook — returns `<Connect><Stream>` TwiML |
-| `GET` | `/admin/bookings` | Fetch all bookings with customer info |
-| `PATCH` | `/admin/bookings/:id` | Update barber, amount, payment_status, status, notes |
-| `POST` | `/admin/bookings` | Create a manual walk-in booking |
-| `GET` | `/health` | Server health check (`{ status: 'ok', uptime: N }`) |
-| `WS` | `/media-stream` | Twilio Media Streams WebSocket endpoint |
-
----
-
-## CRM Dashboard (`public/index.html`)
-
-A single-page admin UI served at `http://localhost:3000`. Features:
-- **Live booking table** — fetches from `GET /admin/bookings`
-- **Inline edit** — barber assignment, payment status, booking status, notes
-- **Walk-in booking form** — creates bookings manually via `POST /admin/bookings`
-- **No-show dismissal** — marks bookings as `No-Show` via `PATCH /admin/bookings/:id`
-- **Dark theme redesign** — rebuilt with glassmorphism aesthetic, vibrant gradients, micro-animations
-- **Status badges** with colour coding (Active / Completed / No-Show / Cancelled)
-
----
-
-## Changelog
+- **Phone parsing overhaul:** `parseBookingRequest()` now strips all non-digit characters first before checking length. Accepts 10 or 11 digits (handles `+1` country code prefix). Previously, formats like `(226) 338-6670` would silently fail
+- **Debug logging:** Each booking attempt now logs the raw BOOKING_REQUEST line, number of fields found, and exact reason for failure — making future issues easy to diagnose
+- **3-strike redirect:** After 3 consecutive booking parse failures, Luna says *"Let me connect you directly to our team"* and transfers the call to `OWNER_PHONE_NUMBER` via Twilio's `<Dial>` verb
+- **Better error message:** On parse failure, Luna now specifically says *"I had trouble capturing your phone number — could you say it one digit at a time?"* instead of asking the caller to repeat all booking details
 
 ---
 
 ### [2026-04-06] — Full WebSocket / Media Streams Rewrite
+
 **Replaced the `<Play>` architecture with a fully streaming real-time pipeline. Target: 500ms–1s time-to-first-audio (down from ~3s).**
 
 - **[NEW] `stream.js`** — Core per-call handler. Deepgram STT → Claude streaming → ElevenLabs WebSocket (ulaw_8000) → Twilio. Supports barge-in, sentence batching, booking detection, and hang-up via Twilio REST API
