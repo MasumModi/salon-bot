@@ -4,6 +4,44 @@
 
 ---
 
+### [2026-04-07] — CRM Dashboard Fully Deployed to Netlify + Turso
+**Moved the CRM dashboard off the local server. It now runs 100% on Netlify with a hosted cloud database — no laptop or tunnel required to access the dashboard.**
+
+#### Database — SQLite → Turso (hosted LibSQL)
+- Installed Turso CLI and created a cloud database: `salon-bot` on `aws-us-east-1`
+- All existing data migrated (21 customers, 35 bookings) using the new `migrate-to-turso.js` script
+- Added `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to `.env` and Netlify environment variables
+- Installed `@libsql/client` — used the `/http` sub-path to avoid native binary issues on Netlify
+
+#### Netlify Serverless API — `netlify/functions/bookings.js` [NEW]
+- Replaced the Express `/admin/bookings` routes with a single Netlify serverless function
+- Handles `GET` (fetch all), `POST` (walk-in create), and `PATCH` (update by id) via `event.httpMethod`
+- CORS headers included for cross-origin browser requests
+- Reads `event.path` to extract booking ID from both `/admin/bookings/:id` and `/api/bookings/:id` patterns
+
+#### `netlify.toml` — Updated
+- Added `functions = "netlify/functions"`
+- Added redirect rules: `/admin/bookings` and `/admin/bookings/:id` → `/.netlify/functions/bookings`
+
+#### `public/index.html` — Updated
+- Changed `API_BASE` from the hardcoded Cloudflare tunnel URL to `''` (empty string)
+- All `fetch()` calls now use relative paths (`/admin/bookings`) — works on Netlify without any redeployment when the tunnel changes
+
+#### Architecture Impact
+- ✅ CRM dashboard at **[legend-barbers-crm.netlify.app](https://legend-barbers-crm.netlify.app)** is always live, even when the local server is off
+- 📞 Voice bot (Twilio + Deepgram + Claude + ElevenLabs) still runs locally — tunnel still needed for calls only
+- 🗄 Local `salon.db` still used by the voice server to save call bookings; Turso used by the dashboard
+
+---
+
+### [2026-04-07] — Cloudflare Tunnel Helper
+**Simplified the tunnel startup workflow.**
+- Tunnel now runs via `npx cloudflared tunnel --url http://localhost:3000`
+- `PUBLIC_URL` in `.env` must be updated with the new `trycloudflare.com` URL on each restart
+- Twilio Voice webhook must also be updated in the Twilio console when URL changes
+
+---
+
 ### [2026-04-06] — Human Transfer / Escape Hatch
 **Callers can now ask to speak to a human at any point and be transferred live.**
 
@@ -229,10 +267,9 @@ npx netlify-cli deploy --dir public --prod
 
 | Item | Notes |
 |---|---|
-| Cloudflare URL changes on restart | Set up a named tunnel with a permanent subdomain or move backend to Railway/Render |
-| Netlify CRM needs manual redeploy | `API_BASE` in `index.html` is hardcoded to the current tunnel URL — update + redeploy when it changes |
-| Single location only | System is hardcoded to Cambridge — multi-location support would need routing logic |
-| No authentication on admin API | Dashboard and API endpoints are unprotected — add basic auth or API key |
-| No cancellation flow | Luna can collect cancellation intent but there's no automated calendar deletion |
-| SQLite → Postgres | `db.js` is designed to be swappable; migrate to Postgres for production scale |
+| Cloudflare URL changes on restart | Run tunnel, update `PUBLIC_URL` in `.env`, update Twilio webhook — CRM dashboard is unaffected |
+| Voice bot writes to local SQLite only | Bookings from calls are saved to `salon.db` locally, not auto-synced to Turso — run `migrate-to-turso.js` to push new records, or update voice server to write to Turso directly |
+| No admin authentication | Dashboard and API endpoints are unprotected — add basic auth or API key before sharing publicly |
+| No cancellation flow | Luna can note cancellation intent but doesn't delete calendar events |
 | ElevenLabs free tier restrictions | Upgrade plan for commercial usage — free tier is for testing only |
+| Single location only | Hardcoded to Cambridge, ON — multi-location support would need routing logic |

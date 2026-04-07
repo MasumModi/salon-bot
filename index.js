@@ -1,11 +1,11 @@
 require('dotenv').config();
-const http    = require('http');
+const http = require('http');
 const express = require('express');
-const cors    = require('cors');
-const twilio  = require('twilio');
-const { WebSocketServer }                         = require('ws');
+const cors = require('cors');
+const twilio = require('twilio');
+const { WebSocketServer } = require('ws');
 const { createBooking, getAllBookings, updateBooking } = require('./db');
-const { handleMediaStream }                       = require('./stream');
+const { handleMediaStream } = require('./stream');
 
 const app = express();
 app.use(cors());
@@ -17,9 +17,9 @@ app.use(express.static('public'));
 app.post('/voice', (req, res) => {
   const wssUrl = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT}`)
     .replace('https://', 'wss://')
-    .replace('http://',  'ws://');
+    .replace('http://', 'ws://');
 
-  const twiml   = new twilio.twiml.VoiceResponse();
+  const twiml = new twilio.twiml.VoiceResponse();
   const connect = twiml.connect();
   connect.stream({ url: `${wssUrl}/media-stream` });
 
@@ -51,7 +51,7 @@ app.patch('/admin/bookings/:id', (req, res) => {
   try {
     updateBooking(id, {
       barber,
-      amount:        amount        !== undefined ? parseFloat(amount) : undefined,
+      amount: amount !== undefined ? parseFloat(amount) : undefined,
       paymentStatus: payment_status,
       status,
       notes,
@@ -72,9 +72,9 @@ app.post('/admin/bookings', (req, res) => {
   try {
     createBooking({
       name, phone, service,
-      barber:        barber || 'Unassigned',
-      dateTime:      date_time,
-      amount:        amount !== undefined ? parseFloat(amount) : undefined,
+      barber: barber || 'Unassigned',
+      dateTime: date_time,
+      amount: amount !== undefined ? parseFloat(amount) : undefined,
       paymentStatus: payment_status || 'Unpaid',
     });
     res.json({ success: true });

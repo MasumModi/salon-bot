@@ -1,2 +1,23 @@
 [build]
   publish = "public"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/admin/bookings/:id"
+  to   = "/.netlify/functions/bookings"
+  status = 200
+
+[[redirects]]
+  from = "/admin/bookings"
+  to   = "/.netlify/functions/bookings"
+  status = 200
+
+[[redirects]]
+  from = "/api/bookings/:id"
+  to   = "/.netlify/functions/bookings"
+  status = 200
+
+[[redirects]]
+  from = "/api/bookings"
+  to   = "/.netlify/functions/bookings"
+  status = 200
